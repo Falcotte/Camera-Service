@@ -25,6 +25,21 @@ namespace AngryKoala.Cameras
         private readonly Dictionary<string, Camera> _cameras = new(StringComparer.Ordinal);
         private string _activeRole;
         private Bounds? _bounds;
+        private Vector3 _moveOrigin;
+        private Vector3 _moveTarget;
+        private float _moveDuration;
+        private float _moveElapsed;
+        private float _zoomOrigin;
+        private float _zoomTarget;
+        private float _zoomDuration;
+        private float _zoomElapsed;
+        private float _shakeDuration;
+        private float _shakeElapsed;
+        private float _shakeAmplitude;
+        private Vector3 _offset;
+
+        private const float _horizontalFrequency = 73f;
+        private const float _verticalFrequency = 97f;
 
         protected override void Awake()
         {
@@ -42,6 +57,8 @@ namespace AngryKoala.Cameras
             }
             base.Awake();
         }
+
+        private void OnDisable() => StopEffects();
 
         public bool RegisterCamera(string role, Camera camera)
         {
@@ -73,6 +90,7 @@ namespace AngryKoala.Cameras
             }
             if (role == _activeRole)
             {
+                StopEffects();
                 if (ActiveCamera)
                 {
                     ActiveCamera.enabled = false;
@@ -94,6 +112,7 @@ namespace AngryKoala.Cameras
             {
                 return true;
             }
+            StopEffects();
             if (ActiveCamera)
             {
                 ActiveCamera.enabled = false;
@@ -112,8 +131,55 @@ namespace AngryKoala.Cameras
 
         public void SetBounds(Bounds? bounds)
         {
+            RemoveOffset();
             _bounds = bounds;
             ClampPosition();
+        }
+
+        public void MoveTo(Vector3 position, float seconds = 0f)
+        {
+            var camera = RequireCamera();
+            RemoveOffset();
+            _moveOrigin = camera.transform.position;
+            _moveTarget = position;
+            _moveDuration = seconds;
+            _moveElapsed = 0f;
+            if (seconds <= 0f)
+            {
+                camera.transform.position = Clamp(position);
+            }
+        }
+
+        public void ZoomTo(float value, float seconds = 0f)
+        {
+            var camera = RequireCamera();
+            if (value <= 0f || float.IsInfinity(value) || float.IsNaN(value) || (!camera.orthographic && value >= 180f))
+            {
+                throw new ArgumentOutOfRangeException(nameof(value));
+            }
+            _zoomOrigin = camera.orthographic ? camera.orthographicSize : camera.fieldOfView;
+            _zoomTarget = value;
+            _zoomDuration = seconds;
+            _zoomElapsed = 0f;
+            if (seconds <= 0f)
+            {
+                ApplyZoom(value);
+            }
+        }
+
+        public void Shake(float amplitude, float seconds)
+        {
+            RequireCamera();
+            RemoveOffset();
+            _shakeAmplitude = Mathf.Max(0f, amplitude);
+            _shakeDuration = seconds;
+            _shakeElapsed = 0f;
+        }
+
+        public void StopEffects()
+        {
+            RemoveOffset();
+            _moveDuration = _zoomDuration = _shakeDuration = 0f;
         }
 
         private Camera RequireCamera() => ActiveCamera ? ActiveCamera : throw new InvalidOperationException("Activate a camera first.");
@@ -138,6 +204,18 @@ namespace AngryKoala.Cameras
             }
         }
 
+        private void ApplyZoom(float value)
+        {
+            if (ActiveCamera.orthographic)
+            {
+                ActiveCamera.orthographicSize = value;
+            }
+            else
+            {
+                ActiveCamera.fieldOfView = value;
+            }
+        }
+
         private Vector3 Clamp(Vector3 position) => _bounds?.ClosestPoint(position) ?? position;
 
         private void ClampPosition()
@@ -145,6 +223,48 @@ namespace AngryKoala.Cameras
             if (ActiveCamera && _bounds.HasValue)
             {
                 ActiveCamera.transform.position = Clamp(ActiveCamera.transform.position);
+            }
+        }
+
+        private void RemoveOffset()
+        {
+            if (ActiveCamera && _offset.sqrMagnitude > 0f)
+            {
+                ActiveCamera.transform.position -= _offset;
+            }
+            _offset = Vector3.zero;
+        }
+
+        private void LateUpdate()
+        {
+            if (!ActiveCamera)
+            {
+                return;
+            }
+            RemoveOffset();
+            float delta = Time.unscaledDeltaTime;
+            if (_moveElapsed < _moveDuration)
+            {
+                _moveElapsed += delta;
+                float progress = Mathf.SmoothStep(0f, 1f, _moveElapsed / _moveDuration);
+                ActiveCamera.transform.position = Clamp(Vector3.Lerp(_moveOrigin, _moveTarget, progress));
+            }
+            if (_zoomElapsed < _zoomDuration)
+            {
+                _zoomElapsed += delta;
+                float progress = Mathf.SmoothStep(0f, 1f, _zoomElapsed / _zoomDuration);
+                ApplyZoom(Mathf.Lerp(_zoomOrigin, _zoomTarget, progress));
+            }
+            if (_shakeElapsed < _shakeDuration)
+            {
+                _shakeElapsed += delta;
+                float magnitude = _shakeAmplitude * Mathf.Clamp01(1f - _shakeElapsed / _shakeDuration);
+                var cameraTransform = ActiveCamera.transform;
+                var displacement = cameraTransform.right * Mathf.Sin(_shakeElapsed * _horizontalFrequency) +
+                    cameraTransform.up * Mathf.Sin(_shakeElapsed * _verticalFrequency);
+                var origin = cameraTransform.position;
+                cameraTransform.position = Clamp(origin + displacement.normalized * magnitude);
+                _offset = cameraTransform.position - origin;
             }
         }
     }

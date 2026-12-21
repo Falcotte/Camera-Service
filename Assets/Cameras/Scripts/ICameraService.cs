@@ -16,5 +16,9 @@ namespace AngryKoala.Cameras
         Vector3 WorldToScreen(Vector3 worldPosition);
         Vector3 ScreenToWorld(Vector3 screenPosition);
         void SetBounds(Bounds? bounds);
+        void MoveTo(Vector3 position, float seconds = 0f);
+        void ZoomTo(float value, float seconds = 0f);
+        void Shake(float amplitude, float seconds);
+        void StopEffects();
     }
 }
