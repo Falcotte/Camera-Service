@@ -1,0 +1,7 @@
+{
+    "name": "AngryKoala.Cameras",
+    "rootNamespace": "AngryKoala.Cameras",
+    "references": [
+        "AngryKoala.Services"
+    ]
+}
