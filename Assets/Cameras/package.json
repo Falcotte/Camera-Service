@@ -1,0 +1,13 @@
+{
+    "name": "com.angrykoala.cameras",
+    "version": "1.0.0",
+    "displayName": "Angry Koala Cameras",
+    "description": "Camera roles, switching, projection, bounds and motion.",
+    "unity": "6000.6",
+    "author": {
+        "name": "Angry Koala"
+    },
+    "dependencies": {
+        "com.angrykoala.services": "2.0.0"
+    }
+}
