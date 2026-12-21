@@ -24,6 +24,7 @@ namespace AngryKoala.Cameras
 
         private readonly Dictionary<string, Camera> _cameras = new(StringComparer.Ordinal);
         private string _activeRole;
+        private Bounds? _bounds;
 
         protected override void Awake()
         {
@@ -100,9 +101,22 @@ namespace AngryKoala.Cameras
             _activeRole = role;
             ActiveCamera = camera;
             camera.enabled = true;
+            ClampPosition();
             NotifyChanged();
             return true;
         }
+
+        public Vector3 WorldToScreen(Vector3 worldPosition) => RequireCamera().WorldToScreenPoint(worldPosition);
+
+        public Vector3 ScreenToWorld(Vector3 screenPosition) => RequireCamera().ScreenToWorldPoint(screenPosition);
+
+        public void SetBounds(Bounds? bounds)
+        {
+            _bounds = bounds;
+            ClampPosition();
+        }
+
+        private Camera RequireCamera() => ActiveCamera ? ActiveCamera : throw new InvalidOperationException("Activate a camera first.");
 
         private void NotifyChanged()
         {
@@ -121,6 +135,16 @@ namespace AngryKoala.Cameras
                     Debug.LogError("Camera change callback failed.", this);
                     Debug.LogException(exception, this);
                 }
+            }
+        }
+
+        private Vector3 Clamp(Vector3 position) => _bounds?.ClosestPoint(position) ?? position;
+
+        private void ClampPosition()
+        {
+            if (ActiveCamera && _bounds.HasValue)
+            {
+                ActiveCamera.transform.position = Clamp(ActiveCamera.transform.position);
             }
         }
     }

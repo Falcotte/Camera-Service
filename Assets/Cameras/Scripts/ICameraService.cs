@@ -13,5 +13,8 @@ namespace AngryKoala.Cameras
         bool RegisterCamera(string role, Camera camera);
         bool UnregisterCamera(string role);
         bool Activate(string role);
+        Vector3 WorldToScreen(Vector3 worldPosition);
+        Vector3 ScreenToWorld(Vector3 screenPosition);
+        void SetBounds(Bounds? bounds);
     }
 }
