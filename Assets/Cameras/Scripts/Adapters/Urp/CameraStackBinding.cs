@@ -1,3 +1,5 @@
+using System;
+using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.Rendering.Universal;
 
@@ -9,14 +11,40 @@ namespace AngryKoala.Cameras
         [SerializeField] private Camera _overlay = null;
         public Camera Overlay => _overlay;
 
+        internal static event Action Enabled;
+
+        private readonly List<Camera> _overlays = new();
+        private readonly List<Camera> _ownedEntries = new();
         private CameraService _service;
         private UniversalAdditionalCameraData _owner;
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        private static void ResetStatics() => Enabled = null;
 
         private void OnEnable()
         {
             _service = GetComponent<CameraService>();
             _service.Changed += OnChanged;
-            OnChanged(_service.ActiveRole, _service.ActiveCamera);
+            Refresh();
+
+            // A service created at runtime can register before its stack binding is added.
+            if (Enabled == null)
+            {
+                return;
+            }
+            foreach (Action listener in Enabled.GetInvocationList())
+            {
+                try
+                {
+                    listener.Invoke();
+                }
+                catch (Exception exception)
+                {
+                    var target = listener.Target as UnityEngine.Object;
+                    Debug.LogError("Camera overlay binding failed.", target);
+                    Debug.LogException(exception, target);
+                }
+            }
         }
 
         private void OnDisable()
@@ -30,26 +58,40 @@ namespace AngryKoala.Cameras
 
         public void SetOverlay(Camera overlay)
         {
-            Detach();
             _overlay = overlay;
-            if (isActiveAndEnabled && _service)
+            Refresh();
+        }
+
+        internal void AddOverlay(Camera overlay)
+        {
+            if (overlay && !_overlays.Contains(overlay))
             {
-                OnChanged(_service.ActiveRole, _service.ActiveCamera);
+                _overlays.Add(overlay);
+                Refresh();
             }
         }
 
-        private void OnChanged(string role, Camera camera)
+        internal void RemoveOverlay(Camera overlay)
+        {
+            if (_overlays.Remove(overlay))
+            {
+                Refresh();
+            }
+        }
+
+        private void OnChanged(string role, Camera camera) => Refresh();
+
+        private void Refresh()
         {
             Detach();
-            if (!camera || !_overlay)
+            if (!isActiveAndEnabled || !_service || !_service.ActiveCamera || (!_overlay && _overlays.Count == 0))
             {
                 return;
             }
-            if (camera == _overlay ||
-                !camera.TryGetComponent(out UniversalAdditionalCameraData baseData) ||
-                baseData.renderType != CameraRenderType.Base ||
-                !_overlay.TryGetComponent(out UniversalAdditionalCameraData overlayData) ||
-                overlayData.renderType != CameraRenderType.Overlay)
+
+            Camera camera = _service.ActiveCamera;
+            if (!camera.TryGetComponent(out UniversalAdditionalCameraData baseData) ||
+                baseData.renderType != CameraRenderType.Base)
             {
                 Debug.LogError("Configure distinct URP Base and Overlay cameras.", this);
                 return;
@@ -60,19 +102,45 @@ namespace AngryKoala.Cameras
                 Debug.LogError("This renderer does not support a camera stack.", this);
                 return;
             }
-            if (!stack.Contains(_overlay))
+
+            _owner = baseData;
+            Attach(stack, _overlay);
+            foreach (Camera overlay in _overlays)
             {
-                stack.Add(_overlay);
-                _owner = baseData;
+                Attach(stack, overlay);
+            }
+        }
+
+        private void Attach(List<Camera> stack, Camera overlay)
+        {
+            if (!overlay)
+            {
+                return;
+            }
+            if (!overlay.TryGetComponent(out UniversalAdditionalCameraData overlayData) ||
+                overlayData.renderType != CameraRenderType.Overlay)
+            {
+                Debug.LogError("Configure distinct URP Base and Overlay cameras.", this);
+                return;
+            }
+            if (!stack.Contains(overlay))
+            {
+                stack.Add(overlay);
+                _ownedEntries.Add(overlay);
             }
         }
 
         private void Detach()
         {
-            if (_owner && _owner.renderType == CameraRenderType.Base)
+            if (_owner && _owner.renderType == CameraRenderType.Base && _ownedEntries.Count > 0)
             {
-                _owner.cameraStack?.Remove(_overlay);
+                var stack = _owner.cameraStack;
+                foreach (Camera overlay in _ownedEntries)
+                {
+                    stack?.Remove(overlay);
+                }
             }
+            _ownedEntries.Clear();
             _owner = null;
         }
     }

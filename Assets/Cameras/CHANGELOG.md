@@ -2,6 +2,12 @@
 
 All notable changes to this package are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [Unreleased]
+
+### Added
+
+- CameraOverlayBinding attaches a UI camera to the registered service’s URP stack across scene loads, service replacements and role changes. Multiple UI cameras and the manual overlay can coexist.
+
 ## [1.0.1] - 2026-12-28
 
 ### Fixed
