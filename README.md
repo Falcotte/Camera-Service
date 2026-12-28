@@ -6,7 +6,7 @@ Add these entries to the dependencies in the project's package manifest.
 
 ```json
 "com.angrykoala.services": "https://github.com/Falcotte/Service-Locator.git?path=/Assets/Services#v2.0.1",
-"com.angrykoala.cameras": "https://github.com/Falcotte/Camera-Service.git?path=/Assets/Cameras#v1.0.1"
+"com.angrykoala.cameras": "https://github.com/Falcotte/Camera-Service.git?path=/Assets/Cameras#v1.1.0"
 ```
 
 Place one CameraService in GameScene. Supply bindings and an initial role in the Inspector, or register active GameObjects with Camera components from code. Registration disables inactive camera components. The caller owns GameObjects, listeners and destruction. Unregister before unloading a role.
@@ -31,7 +31,7 @@ For Cinemachine, register the same physical camera with its Brain under each rol
 
 For URP 17+, add CameraStackBinding beside CameraService. Configure the managed cameras as Base and each separate UI camera as Overlay. Keep UI cameras outside the role list.
 
-In the development version, add CameraOverlayBinding directly to each UI camera and leave the manual Overlay field empty. The UI and gameplay scenes can load in either order. The binding follows the registered CameraService across replacements, and CameraStackBinding moves the overlays when roles change. Disable the UI binding to withdraw its camera. Other bindings and stack entries the game already owns are preserved.
+Add CameraOverlayBinding directly to each UI camera and leave the manual Overlay field empty. The UI and gameplay scenes can load in either order. The binding follows the registered CameraService across replacements, and CameraStackBinding moves the overlays when roles change. Disable the UI binding to withdraw its camera. Other bindings and stack entries the game already owns are preserved.
 
 Manual setup still works. Assign one overlay in the Inspector or call SetOverlay from UIScene and clear it when the UI unloads. Remove these manual calls when switching that camera to automatic binding. The manual Overlay property reports the manually assigned camera only. Projects without URP skip the optional AngryKoala.Cameras.Urp assembly. Reference that assembly from scripts that use the adapters.
 
