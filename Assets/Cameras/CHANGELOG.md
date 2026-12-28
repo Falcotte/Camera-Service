@@ -4,6 +4,8 @@ All notable changes to this package are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+## [1.2.0] - 2026-12-28
+
 ### Added
 
 - The Camera Inspector shows the active camera and role plus configuration issues in loaded scenes. Editor tools can call CameraSetupValidator.Validate to check camera roles, targets and optional URP bindings without modifying cameras.

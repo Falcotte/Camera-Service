@@ -16,7 +16,7 @@ Add these entries to the dependencies in the project's package manifest.
 
 ```json
 "com.angrykoala.services": "https://github.com/Falcotte/Service-Locator.git?path=/Assets/Services#v2.0.1",
-"com.angrykoala.cameras": "https://github.com/Falcotte/Camera-Service.git?path=/Assets/Cameras#v1.1.0"
+"com.angrykoala.cameras": "https://github.com/Falcotte/Camera-Service.git?path=/Assets/Cameras#v1.2.0"
 ```
 
 ## Scene setup
@@ -53,13 +53,13 @@ Manual setup still works. Assign one overlay in the Inspector or call SetOverlay
 
 `RegisterCamera` returns `false` for a blank or duplicate role. `Activate` returns `false` for an unknown role or a missing camera. Motion and projection calls throw `InvalidOperationException` if no camera is active.
 
-**Development branch only.** Open **Angry Koala > Cameras > Camera Inspector** to check bindings in loaded scenes and see the active camera and role during play. Editor tools can call `AngryKoala.Cameras.CameraSetupValidator.Validate(component)` from `AngryKoala.Cameras.Editor`. These tools are absent from `v1.1.0`.
+Open **Angry Koala > Cameras > Camera Inspector** to check bindings in loaded scenes and see the active camera and role during play. Editor tools can call `AngryKoala.Cameras.CameraSetupValidator.Validate(component)` from `AngryKoala.Cameras.Editor`.
 
 ## Tests
 
 Include `com.angrykoala.cameras` in the project manifest's testables. Run Play Mode filter `AngryKoala.Cameras.Tests` in a clean test scene. The overlay tests need an active URP asset with a renderer that supports camera stacking.
 
-On `development`, also run the Edit Mode setup checks. The URP cases run only when the optional adapter is available.
+Also run the Edit Mode setup checks. The URP cases run only when the optional adapter is available.
 
 ## Verified platforms
 
