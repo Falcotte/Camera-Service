@@ -35,10 +35,10 @@ namespace AngryKoala.Cameras
                 case CameraRoleBinding binding:
                     CheckRoleBinding(binding, issues);
                     break;
-                case Component stack when stack.GetType() == StackType:
+                case Behaviour stack when stack.GetType() == StackType && stack.enabled:
                     CheckStack(stack, issues);
                     break;
-                case Component overlay when overlay.GetType() == OverlayType:
+                case Behaviour overlay when overlay.GetType() == OverlayType && overlay.enabled:
                     CheckOverlay(overlay.GetComponent<Camera>(), "m_GameObject", issues);
                     break;
             }
@@ -50,7 +50,8 @@ namespace AngryKoala.Cameras
             using var settings = new SerializedObject(service);
             SerializedProperty bindings = settings.FindProperty("_bindings");
             var roles = new HashSet<string>(StringComparer.Ordinal);
-            bool usesStack = StackType != null && service.GetComponent(StackType) != null;
+            bool usesStack = StackType != null && Array.Exists(service.GetComponents(StackType),
+                component => component is Behaviour stack && stack.enabled);
             for (int index = 0; index < bindings.arraySize; index++)
             {
                 SerializedProperty row = bindings.GetArrayElementAtIndex(index);
@@ -88,13 +89,24 @@ namespace AngryKoala.Cameras
         private static void CheckRoleBinding(CameraRoleBinding binding, List<CameraSetupIssue> issues)
         {
             using var settings = new SerializedObject(binding);
-            var service = settings.FindProperty("_service").objectReferenceValue as CameraService;
-            var target = settings.FindProperty("_target").objectReferenceValue as Behaviour;
+            SerializedProperty serviceReference = settings.FindProperty("_service");
+            SerializedProperty targetReference = settings.FindProperty("_target");
+            bool blankRole = string.IsNullOrWhiteSpace(settings.FindProperty("_role").stringValue);
+            if (blankRole && serviceReference.objectReferenceEntityIdValue == default &&
+                targetReference.objectReferenceEntityIdValue == default)
+            {
+                issues.Add(new CameraSetupIssue("UnconfiguredRoleBinding", "_role",
+                    "Call Bind at runtime or assign the service, role and target.", MessageType.Warning));
+                return;
+            }
+
+            var service = serviceReference.objectReferenceValue as CameraService;
+            var target = targetReference.objectReferenceValue as Behaviour;
             if (!service)
             {
                 issues.Add(new CameraSetupIssue("MissingService", "_service", "Assign the camera service."));
             }
-            if (string.IsNullOrWhiteSpace(settings.FindProperty("_role").stringValue))
+            if (blankRole)
             {
                 issues.Add(new CameraSetupIssue("BlankRole", "_role", "Enter the role that enables the target."));
             }

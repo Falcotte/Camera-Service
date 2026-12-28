@@ -34,6 +34,9 @@ namespace AngryKoala.Cameras.Tests
             Assert.IsEmpty(CameraSetupValidator.Validate(service));
 
             var stack = _host.AddComponent<CameraStackBinding>();
+            stack.enabled = false;
+            Assert.IsEmpty(CameraSetupValidator.Validate(service));
+            stack.enabled = true;
             Assert.IsEmpty(CameraSetupValidator.Validate(stack));
             Assert.AreEqual("InvalidBaseCamera", CameraSetupValidator.Validate(service)[0].Code);
             Assert.IsFalse(_host.TryGetComponent<UniversalAdditionalCameraData>(out _));
@@ -42,6 +45,18 @@ namespace AngryKoala.Cameras.Tests
             Assert.AreEqual("InvalidBaseCamera", CameraSetupValidator.Validate(service)[0].Code);
             data.renderType = CameraRenderType.Base;
             Assert.IsEmpty(CameraSetupValidator.Validate(service));
+        }
+
+        [Test]
+        public void DisabledOverlayAndStackSkipRenderTypeChecks()
+        {
+            var overlay = _host.AddComponent<CameraOverlayBinding>();
+            var stack = _host.AddComponent<CameraStackBinding>();
+            stack.SetOverlay(_host.GetComponent<Camera>());
+            stack.enabled = false;
+            overlay.enabled = false;
+            Assert.IsEmpty(CameraSetupValidator.Validate(stack));
+            Assert.IsEmpty(CameraSetupValidator.Validate(overlay));
         }
 
         [Test]

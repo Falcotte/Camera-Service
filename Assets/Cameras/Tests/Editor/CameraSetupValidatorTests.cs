@@ -59,16 +59,32 @@ namespace AngryKoala.Cameras.Tests
         }
 
         [Test]
-        public void RoleBindingRequiresServiceRoleAndIndependentTarget()
+        public void EmptyRoleBindingWarnsUntilBoundAtRuntime()
         {
             var binding = _service.gameObject.AddComponent<CameraRoleBinding>();
             var issues = CameraSetupValidator.Validate(binding);
-            Assert.AreEqual(3, issues.Count);
+            Assert.AreEqual(1, issues.Count);
+            Assert.AreEqual(MessageType.Warning, issues[0].Severity);
+            Assert.AreEqual("UnconfiguredRoleBinding", issues[0].Code);
+            binding.Bind(_service, "world", _camera);
+            Assert.IsEmpty(CameraSetupValidator.Validate(binding));
+        }
+
+        [Test]
+        public void PartialRoleBindingRequiresServiceRoleAndIndependentTarget()
+        {
+            var binding = _service.gameObject.AddComponent<CameraRoleBinding>();
+            using var settings = new SerializedObject(binding);
+            settings.FindProperty("_target").objectReferenceValue = _camera;
+            settings.ApplyModifiedPropertiesWithoutUndo();
+            var issues = CameraSetupValidator.Validate(binding);
+            Assert.AreEqual(2, issues.Count);
             Assert.AreEqual("_service", issues[0].Field);
             Assert.AreEqual("_role", issues[1].Field);
-            Assert.AreEqual("_target", issues[2].Field);
+            Assert.AreEqual(MessageType.Error, issues[0].Severity);
+            Assert.AreEqual(MessageType.Error, issues[1].Severity);
             binding.Bind(_service, "world", _camera);
-            using var settings = new SerializedObject(binding);
+            settings.Update();
             foreach (Behaviour invalid in new Behaviour[] { binding, _service })
             {
                 settings.FindProperty("_target").objectReferenceValue = invalid;
@@ -76,6 +92,7 @@ namespace AngryKoala.Cameras.Tests
                 issues = CameraSetupValidator.Validate(binding);
                 Assert.AreEqual(1, issues.Count);
                 Assert.AreEqual("InvalidTarget", issues[0].Code);
+                Assert.AreEqual(MessageType.Error, issues[0].Severity);
             }
         }
 
