@@ -1,6 +1,13 @@
 # Angry Koala Cameras
 
-Install the Service Locator 2.0.0 package and this repository's `Assets/Cameras` directory through Unity Package Manager. Reference `AngryKoala.Services` and `AngryKoala.Cameras` in your assembly. Unity 6000.6 is the target.
+Install the Service Locator 2.0.0 or later package and this repository's `Assets/Cameras` directory through Unity Package Manager. Reference `AngryKoala.Services` and `AngryKoala.Cameras` in your assembly. Unity 6000.6 is the target.
+
+Add these entries to the dependencies in the project's package manifest.
+
+```json
+"com.angrykoala.services": "https://github.com/Falcotte/Service-Locator.git?path=/Assets/Services#v2.0.1",
+"com.angrykoala.cameras": "https://github.com/Falcotte/Camera-Service.git?path=/Assets/Cameras#v1.0.1"
+```
 
 Place one CameraService in GameScene. Supply bindings and an initial role in the Inspector, or register active GameObjects with Camera components from code. Registration disables inactive camera components. The caller owns GameObjects, listeners and destruction. Unregister before unloading a role.
 
