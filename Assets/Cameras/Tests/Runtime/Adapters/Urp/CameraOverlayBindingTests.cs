@@ -118,6 +118,21 @@ namespace AngryKoala.Cameras.Tests
         }
 
         [Test]
+        public void AddingAndRemovingAnotherOverlayPreservesGameCameraOrder()
+        {
+            CreateService(_world);
+            _ui.gameObject.AddComponent<CameraOverlayBinding>();
+            Camera gameOverlay = CreateCamera("Game Overlay", CameraRenderType.Overlay);
+            Stack(_world).Add(gameOverlay);
+
+            Camera second = CreateCamera("Second UI", CameraRenderType.Overlay);
+            var binding = second.gameObject.AddComponent<CameraOverlayBinding>();
+            CollectionAssert.AreEqual(new[] { _ui, gameOverlay, second }, Stack(_world));
+            binding.enabled = false;
+            CollectionAssert.AreEqual(new[] { _ui, gameOverlay }, Stack(_world));
+        }
+
+        [Test]
         public void MultipleBindingsAndManualOverlayCanBeRemovedIndependently()
         {
             CameraService service = CreateService(_world);

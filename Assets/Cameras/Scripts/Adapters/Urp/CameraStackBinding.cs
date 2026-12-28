@@ -83,9 +83,9 @@ namespace AngryKoala.Cameras
 
         private void Refresh()
         {
-            Detach();
             if (!isActiveAndEnabled || !_service || !_service.ActiveCamera || (!_overlay && _overlays.Count == 0))
             {
+                Detach();
                 return;
             }
 
@@ -93,21 +93,46 @@ namespace AngryKoala.Cameras
             if (!camera.TryGetComponent(out UniversalAdditionalCameraData baseData) ||
                 baseData.renderType != CameraRenderType.Base)
             {
+                Detach();
                 Debug.LogError("Configure distinct URP Base and Overlay cameras.", this);
                 return;
             }
             var stack = baseData.cameraStack;
             if (stack == null)
             {
+                Detach();
                 Debug.LogError("This renderer does not support a camera stack.", this);
                 return;
             }
 
-            _owner = baseData;
+            if (_owner != baseData)
+            {
+                Detach();
+                _owner = baseData;
+            }
+            else
+            {
+                RemoveStaleEntries(stack);
+            }
             Attach(stack, _overlay);
             foreach (Camera overlay in _overlays)
             {
                 Attach(stack, overlay);
+            }
+        }
+
+        private void RemoveStaleEntries(List<Camera> stack)
+        {
+            // Keep surviving overlays in place relative to game-owned cameras.
+            for (int index = _ownedEntries.Count - 1; index >= 0; index--)
+            {
+                Camera overlay = _ownedEntries[index];
+                if (overlay && (overlay == _overlay || _overlays.Contains(overlay)) && stack.Contains(overlay))
+                {
+                    continue;
+                }
+                stack.Remove(overlay);
+                _ownedEntries.RemoveAt(index);
             }
         }
 
@@ -120,6 +145,10 @@ namespace AngryKoala.Cameras
             if (!overlay.TryGetComponent(out UniversalAdditionalCameraData overlayData) ||
                 overlayData.renderType != CameraRenderType.Overlay)
             {
+                if (_ownedEntries.Remove(overlay))
+                {
+                    stack.Remove(overlay);
+                }
                 Debug.LogError("Configure distinct URP Base and Overlay cameras.", this);
                 return;
             }
