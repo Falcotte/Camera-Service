@@ -1,4 +1,5 @@
 using System.Collections;
+using AngryKoala.Services;
 using NUnit.Framework;
 using UnityEngine;
 using UnityEngine.TestTools;
@@ -28,6 +29,62 @@ namespace AngryKoala.Cameras.Tests
             Object.DestroyImmediate(_service.gameObject);
             Object.DestroyImmediate(_first.gameObject);
             Object.DestroyImmediate(_second.gameObject);
+        }
+
+        [Test]
+        public void DuplicateDoesNotDisableTheActiveCamera()
+        {
+            var host = new GameObject("Duplicate cameras");
+            try
+            {
+                host.SetActive(false);
+                var duplicate = host.AddComponent<CameraService>();
+                ConfigureCamera(duplicate, _first, autoRegister: true, initialRole: string.Empty);
+                LogAssert.Expect(LogType.Warning,
+                    "CameraService is disabled because another ICameraService is already registered.");
+
+                host.SetActive(true);
+
+                Assert.IsFalse(duplicate.enabled);
+                Assert.IsTrue(_first.enabled);
+                Assert.AreSame(_service, ServiceLocator.Get<ICameraService>());
+                Assert.AreSame(_first, _service.ActiveCamera);
+                Assert.AreEqual("world", _service.ActiveRole);
+            }
+            finally
+            {
+                Object.DestroyImmediate(host);
+            }
+        }
+
+        [TestCase(true)]
+        [TestCase(false)]
+        public void RegistrationExposesConfiguredCamera(bool autoRegister)
+        {
+            var host = new GameObject("Replacement cameras");
+            try
+            {
+                host.SetActive(false);
+                var replacement = host.AddComponent<CameraService>();
+                ConfigureCamera(replacement, _second, autoRegister, initialRole: "view");
+                _service.Deregister();
+                Camera observed = null;
+                ServiceLocator.WhenRegistered<ICameraService>(service => observed = service.ActiveCamera);
+
+                host.SetActive(true);
+                if (!autoRegister)
+                {
+                    Assert.IsFalse(ServiceLocator.IsRegistered<ICameraService>());
+                    replacement.Register();
+                }
+
+                Assert.AreSame(_second, observed);
+                Assert.IsTrue(_second.enabled);
+            }
+            finally
+            {
+                Object.DestroyImmediate(host);
+            }
         }
 
         [Test]
@@ -82,17 +139,97 @@ namespace AngryKoala.Cameras.Tests
             Assert.Less(Vector3.Distance(point, _service.ScreenToWorld(screen)), 0.001f);
         }
 
+        [TestCase(true)]
+        [TestCase(false)]
+        public void RejectedHostBindingLeavesActiveCameraUntouched(bool bindBeforeAwake)
+        {
+            var host = new GameObject("Duplicate cameras");
+            try
+            {
+                host.SetActive(false);
+                var duplicate = host.AddComponent<CameraService>();
+                var binding = _service.gameObject.AddComponent<CameraRoleBinding>();
+                binding.enabled = bindBeforeAwake;
+                binding.Bind(duplicate, "other", _first);
+                Assert.IsTrue(_first.enabled);
+
+                LogAssert.Expect(LogType.Warning,
+                    "CameraService is disabled because another ICameraService is already registered.");
+                host.SetActive(true);
+                binding.enabled = true;
+                Assert.IsTrue(_first.enabled);
+
+                _service.Activate("details");
+                binding.enabled = false;
+                Assert.IsFalse(_first.enabled);
+            }
+            finally
+            {
+                Object.DestroyImmediate(host);
+            }
+        }
+
+        [TestCase(true, "")]
+        [TestCase(false, "")]
+        [TestCase(true, "view")]
+        [TestCase(false, "view")]
+        public void EarlyBindingWaitsForAcceptedHostAndFollowsItsRoles(bool autoRegister, string initialRole)
+        {
+            var host = new GameObject("New cameras");
+            try
+            {
+                host.SetActive(false);
+                var replacement = host.AddComponent<CameraService>();
+                ConfigureCamera(replacement, _second, autoRegister, initialRole);
+                var target = _second.gameObject.AddComponent<Light>();
+                bool startsWithoutRole = string.IsNullOrEmpty(initialRole);
+                target.enabled = startsWithoutRole;
+                bool? observed = null;
+                replacement.Changed += (_, _) => observed = target.enabled;
+                var binding = _service.gameObject.AddComponent<CameraRoleBinding>();
+                binding.Bind(replacement, "view", target);
+                Assert.AreEqual(startsWithoutRole, target.enabled);
+                if (autoRegister)
+                {
+                    _service.Deregister();
+                }
+
+                host.SetActive(true);
+                if (startsWithoutRole)
+                {
+                    Assert.IsNull(observed);
+                    Assert.IsFalse(target.enabled);
+                    replacement.Activate("view");
+                }
+                Assert.AreEqual(true, observed);
+                Assert.IsTrue(target.enabled);
+                replacement.UnregisterCamera("view");
+                Assert.AreEqual(false, observed);
+                Assert.IsFalse(target.enabled);
+                binding.enabled = false;
+                Assert.AreEqual(startsWithoutRole, target.enabled);
+            }
+            finally
+            {
+                Object.DestroyImmediate(host);
+            }
+        }
+
         [Test]
         public void RoleBindingFollowsSwitchesAndRestoresOriginalState()
         {
             var target = _second.gameObject.AddComponent<Light>();
             target.enabled = true;
             var binding = _service.gameObject.AddComponent<CameraRoleBinding>();
+            bool? observed = null;
+            _service.Changed += (_, _) => observed = target.enabled;
             binding.Bind(_service, "details", target);
             Assert.IsFalse(target.enabled);
             _service.Activate("details");
+            Assert.AreEqual(true, observed);
             Assert.IsTrue(target.enabled);
             _service.Activate("world");
+            Assert.AreEqual(false, observed);
             Assert.IsFalse(target.enabled);
             binding.enabled = false;
             Assert.IsTrue(target.enabled);
@@ -111,6 +248,34 @@ namespace AngryKoala.Cameras.Tests
             yield return new WaitForSecondsRealtime(0.05f);
             Assert.AreEqual(Vector3.forward, _second.transform.position);
             Assert.AreEqual(35f, _second.fieldOfView, 0.001f);
+        }
+
+        private static void ConfigureCamera(CameraService service, Camera camera, bool autoRegister, string initialRole)
+        {
+            var fields = new CameraFields(camera, autoRegister, initialRole);
+            JsonUtility.FromJsonOverwrite(JsonUtility.ToJson(fields), service);
+        }
+
+        [System.Serializable]
+        private sealed class CameraFields
+        {
+            [SerializeField] private bool _autoRegister;
+            [SerializeField] private string _initialRole;
+            [SerializeField] private Binding[] _bindings;
+
+            public CameraFields(Camera camera, bool autoRegister, string initialRole)
+            {
+                _autoRegister = autoRegister;
+                _initialRole = initialRole;
+                _bindings = new[] { new Binding { Role = "view", Camera = camera } };
+            }
+
+            [System.Serializable]
+            private sealed class Binding
+            {
+                public string Role;
+                public Camera Camera;
+            }
         }
     }
 }

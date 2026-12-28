@@ -22,6 +22,9 @@ namespace AngryKoala.Cameras
         public string ActiveRole => ActiveCamera ? _activeRole : null;
         public event Action<string, Camera> Changed;
 
+        internal bool IsInitialized { get; private set; }
+        internal event Action<string, Camera> RoleStateChanged;
+
         private readonly Dictionary<string, Camera> _cameras = new(StringComparer.Ordinal);
         private string _activeRole;
         private Bounds? _bounds;
@@ -43,6 +46,14 @@ namespace AngryKoala.Cameras
 
         protected override void Awake()
         {
+            if (_autoRegister && ServiceLocator.TryGet<ICameraService>(out var registered) &&
+                !ReferenceEquals(registered, this))
+            {
+                Debug.LogWarning("CameraService is disabled because another ICameraService is already registered.", this);
+                enabled = false;
+                return;
+            }
+
             foreach (var binding in _bindings)
             {
                 if (binding == null || !binding.Camera || string.IsNullOrWhiteSpace(binding.Role) ||
@@ -51,9 +62,15 @@ namespace AngryKoala.Cameras
                     Debug.LogError("Missing or duplicate camera binding.", this);
                 }
             }
-            if (!string.IsNullOrWhiteSpace(_initialRole) && !Activate(_initialRole))
+            IsInitialized = true;
+            if (string.IsNullOrWhiteSpace(_initialRole))
+            {
+                NotifyListeners(RoleStateChanged);
+            }
+            else if (!Activate(_initialRole))
             {
                 Debug.LogError($"Unknown initial camera role: {_initialRole}", this);
+                NotifyListeners(RoleStateChanged);
             }
             base.Awake();
         }
@@ -186,11 +203,20 @@ namespace AngryKoala.Cameras
 
         private void NotifyChanged()
         {
-            if (Changed == null)
+            if (IsInitialized)
+            {
+                NotifyListeners(RoleStateChanged);
+            }
+            NotifyListeners(Changed);
+        }
+
+        private void NotifyListeners(Action<string, Camera> listeners)
+        {
+            if (listeners == null)
             {
                 return;
             }
-            foreach (Action<string, Camera> listener in Changed.GetInvocationList())
+            foreach (Action<string, Camera> listener in listeners.GetInvocationList())
             {
                 try
                 {

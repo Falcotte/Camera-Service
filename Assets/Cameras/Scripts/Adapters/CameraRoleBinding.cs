@@ -22,23 +22,24 @@ namespace AngryKoala.Cameras
             {
                 return;
             }
-            _previousState = _target.enabled;
-            _service.Changed += OnChanged;
-            _bound = true;
-            OnChanged(_service.ActiveRole, _service.ActiveCamera);
+            _service.RoleStateChanged += OnChanged;
+            if (_service.IsInitialized)
+            {
+                OnChanged(_service.ActiveRole, _service.ActiveCamera);
+            }
         }
 
         private void Unsubscribe()
         {
+            if (_service)
+            {
+                _service.RoleStateChanged -= OnChanged;
+            }
             if (!_bound)
             {
                 return;
             }
             _bound = false;
-            if (_service)
-            {
-                _service.Changed -= OnChanged;
-            }
             if (_target)
             {
                 _target.enabled = _previousState;
@@ -77,6 +78,11 @@ namespace AngryKoala.Cameras
         {
             if (_target)
             {
+                if (!_bound)
+                {
+                    _previousState = _target.enabled;
+                    _bound = true;
+                }
                 _target.enabled = role == _role && camera;
             }
         }
