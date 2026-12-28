@@ -1,0 +1,33 @@
+{
+    "name": "AngryKoala.Cameras.Urp.Tests.Editor",
+    "rootNamespace": "AngryKoala.Cameras.Tests",
+    "references": [
+        "AngryKoala.Cameras",
+        "AngryKoala.Cameras.Editor",
+        "AngryKoala.Cameras.Urp",
+        "AngryKoala.Services",
+        "Unity.RenderPipelines.Universal.Runtime",
+        "Unity.RenderPipelines.Core.Runtime",
+        "UnityEngine.TestRunner",
+        "UnityEditor.TestRunner"
+    ],
+    "includePlatforms": [
+        "Editor"
+    ],
+    "overrideReferences": true,
+    "precompiledReferences": [
+        "nunit.framework.dll"
+    ],
+    "autoReferenced": false,
+    "defineConstraints": [
+        "UNITY_INCLUDE_TESTS",
+        "ANGRY_KOALA_URP"
+    ],
+    "versionDefines": [
+        {
+            "name": "com.unity.render-pipelines.universal",
+            "expression": "17.0.0",
+            "define": "ANGRY_KOALA_URP"
+        }
+    ]
+}

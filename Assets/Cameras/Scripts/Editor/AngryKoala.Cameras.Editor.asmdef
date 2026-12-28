@@ -1,0 +1,11 @@
+{
+    "name": "AngryKoala.Cameras.Editor",
+    "rootNamespace": "AngryKoala.Cameras",
+    "references": [
+        "AngryKoala.Cameras",
+        "AngryKoala.Services"
+    ],
+    "includePlatforms": [
+        "Editor"
+    ]
+}
