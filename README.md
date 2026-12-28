@@ -4,6 +4,8 @@ Install the Service Locator 2.0.0 package and this repository's `Assets/Cameras`
 
 Place one CameraService in GameScene. Supply bindings and an initial role in the Inspector, or register active GameObjects with Camera components from code. Registration disables inactive camera components. The caller owns GameObjects, listeners and destruction. Unregister before unloading a role.
 
+Inspector bindings and the initial role are ready when registration callbacks run. A second automatically registering CameraService disables itself before changing any cameras. For manual registration, turn off Auto Register and call Register after the previous host deregisters.
+
 ```csharp
 var cameras = ServiceLocator.Get<ICameraService>();
 cameras.RegisterCamera("world", world);

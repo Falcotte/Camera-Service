@@ -43,6 +43,14 @@ namespace AngryKoala.Cameras
 
         protected override void Awake()
         {
+            if (_autoRegister && ServiceLocator.TryGet<ICameraService>(out var registered) &&
+                !ReferenceEquals(registered, this))
+            {
+                Debug.LogWarning("CameraService is disabled because another ICameraService is already registered.", this);
+                enabled = false;
+                return;
+            }
+
             foreach (var binding in _bindings)
             {
                 if (binding == null || !binding.Camera || string.IsNullOrWhiteSpace(binding.Role) ||
