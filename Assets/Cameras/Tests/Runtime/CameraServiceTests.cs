@@ -139,17 +139,97 @@ namespace AngryKoala.Cameras.Tests
             Assert.Less(Vector3.Distance(point, _service.ScreenToWorld(screen)), 0.001f);
         }
 
+        [TestCase(true)]
+        [TestCase(false)]
+        public void RejectedHostBindingLeavesActiveCameraUntouched(bool bindBeforeAwake)
+        {
+            var host = new GameObject("Duplicate cameras");
+            try
+            {
+                host.SetActive(false);
+                var duplicate = host.AddComponent<CameraService>();
+                var binding = _service.gameObject.AddComponent<CameraRoleBinding>();
+                binding.enabled = bindBeforeAwake;
+                binding.Bind(duplicate, "other", _first);
+                Assert.IsTrue(_first.enabled);
+
+                LogAssert.Expect(LogType.Warning,
+                    "CameraService is disabled because another ICameraService is already registered.");
+                host.SetActive(true);
+                binding.enabled = true;
+                Assert.IsTrue(_first.enabled);
+
+                _service.Activate("details");
+                binding.enabled = false;
+                Assert.IsFalse(_first.enabled);
+            }
+            finally
+            {
+                Object.DestroyImmediate(host);
+            }
+        }
+
+        [TestCase(true, "")]
+        [TestCase(false, "")]
+        [TestCase(true, "view")]
+        [TestCase(false, "view")]
+        public void EarlyBindingWaitsForAcceptedHostAndFollowsItsRoles(bool autoRegister, string initialRole)
+        {
+            var host = new GameObject("New cameras");
+            try
+            {
+                host.SetActive(false);
+                var replacement = host.AddComponent<CameraService>();
+                ConfigureCamera(replacement, _second, autoRegister, initialRole);
+                var target = _second.gameObject.AddComponent<Light>();
+                bool startsWithoutRole = string.IsNullOrEmpty(initialRole);
+                target.enabled = startsWithoutRole;
+                bool? observed = null;
+                replacement.Changed += (_, _) => observed = target.enabled;
+                var binding = _service.gameObject.AddComponent<CameraRoleBinding>();
+                binding.Bind(replacement, "view", target);
+                Assert.AreEqual(startsWithoutRole, target.enabled);
+                if (autoRegister)
+                {
+                    _service.Deregister();
+                }
+
+                host.SetActive(true);
+                if (startsWithoutRole)
+                {
+                    Assert.IsNull(observed);
+                    Assert.IsFalse(target.enabled);
+                    replacement.Activate("view");
+                }
+                Assert.AreEqual(true, observed);
+                Assert.IsTrue(target.enabled);
+                replacement.UnregisterCamera("view");
+                Assert.AreEqual(false, observed);
+                Assert.IsFalse(target.enabled);
+                binding.enabled = false;
+                Assert.AreEqual(startsWithoutRole, target.enabled);
+            }
+            finally
+            {
+                Object.DestroyImmediate(host);
+            }
+        }
+
         [Test]
         public void RoleBindingFollowsSwitchesAndRestoresOriginalState()
         {
             var target = _second.gameObject.AddComponent<Light>();
             target.enabled = true;
             var binding = _service.gameObject.AddComponent<CameraRoleBinding>();
+            bool? observed = null;
+            _service.Changed += (_, _) => observed = target.enabled;
             binding.Bind(_service, "details", target);
             Assert.IsFalse(target.enabled);
             _service.Activate("details");
+            Assert.AreEqual(true, observed);
             Assert.IsTrue(target.enabled);
             _service.Activate("world");
+            Assert.AreEqual(false, observed);
             Assert.IsFalse(target.enabled);
             binding.enabled = false;
             Assert.IsTrue(target.enabled);
